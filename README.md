@@ -110,7 +110,6 @@ The processor was verified through simulation and FPGA testing.
 | `control.v` | FSM-based control unit |
 | `datapath.v` | Processor datapath |
 | `ALU.v` | Arithmetic and logic unit |
-| `PC.v` | Program counter |
 | `regfile.v` | Register file |
 | `registers.v` | Intermediate datapath registers |
 | `Unified_mem.v` | Unified instruction and data memory |
