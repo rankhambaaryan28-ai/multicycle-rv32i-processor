@@ -46,7 +46,8 @@ localparam S0 = 5'd0,
            S14 = 5'd14,
            S15 = 5'd15,
            S16 = 5'd16,
-           S17 = 5'd17;
+           S17 = 5'd17,
+           S18 = 5'd18;
            
            
 localparam ADD = 3'b000, SUB = 3'b001, AND = 3'b010, OR = 3'b011, XOR = 3'b100, SLT = 3'b101, SLTU = 3'b110;
@@ -57,6 +58,31 @@ wire [2:0] funct3;
 assign opcode = instruction[6:0],
        funct7 =  instruction[31:25],
        funct3 =  instruction[14:12];
+wire valid_r, valid_i, valid_lw, valid_sw, valid_b, valid_jal;
+       wire instr_valid;
+       
+       assign valid_r = (opcode == R) &&
+           ((funct3 == 3'b000 && (funct7 == 7'b0000000 || funct7 == 7'b0100000)) ||
+            (funct3 == 3'b111 && funct7 == 7'b0000000) ||
+            (funct3 == 3'b110 && funct7 == 7'b0000000) ||
+            (funct3 == 3'b100 && funct7 == 7'b0000000) ||
+            (funct3 == 3'b010 && funct7 == 7'b0000000) ||
+            (funct3 == 3'b011 && funct7 == 7'b0000000));
+       
+       assign valid_i = (opcode == I) &&
+           (funct3 == 3'b000 ||
+            funct3 == 3'b010 ||
+            funct3 == 3'b100 ||
+            funct3 == 3'b110 ||
+            funct3 == 3'b111);
+       
+       assign valid_lw  = (opcode == 7'b0000011) && (funct3 == 3'b010);
+       assign valid_sw  = (opcode == SW) && (funct3 == 3'b010);
+       assign valid_b   = (opcode == B) && (funct3 == 3'b000 || funct3 == 3'b001);
+       assign valid_jal = (opcode == JAL);
+       
+       assign instr_valid = valid_r || valid_i || valid_lw ||
+                            valid_sw || valid_b || valid_jal;       
 
 always @(posedge clk)begin
     if(rst) PS <= S0;
@@ -88,66 +114,78 @@ case(PS)
             IREN = 1;
          end
     S2 : begin
-            ALUEN = 1;
-            if(opcode == R) begin
-                NS = S3;
-            end
-            else if(opcode == I)begin
-                NS = S5; 
-            end
-            else if(opcode == 7'b0000011 && funct3 == 3'b010)begin
-                NS = S6;
-            end
-            else if(opcode == SW && funct3 == 3'b010)begin
-                NS = S10;
-            end
-            else if(opcode == B && funct3 == 3'b001)begin
-                NS = S12;
-            end
-            else if(opcode == B && funct3 == 3'b000)begin
-                NS = S15;
-            end
-            else if(opcode == JAL)begin
-                NS = S16;
-            end
+             ALUEN = 1;
+         
+             if (!instr_valid) begin
+                 NS = S18;
+             end
+             else if (valid_r) begin
+                 NS = S3;
+             end
+             else if (valid_i) begin
+                 NS = S5;
+             end
+             else if (valid_lw) begin
+                 NS = S6;
+             end
+             else if (valid_sw) begin
+                 NS = S10;
+             end
+             else if (opcode == B && funct3 == 3'b001) begin
+                 NS = S12;
+             end
+             else if (opcode == B && funct3 == 3'b000) begin
+                 NS = S15;
+             end
+             else if (valid_jal) begin
+                 NS = S16;
+             end
          end  
      S3 : begin
-            NS = S4;
+            
              if(funct3 == 3'd0 && funct7 == 6'd0)begin//ADD
+             NS = S4;
                 code = ADD;
                 sel2 = 3'd0;
                 ALUOUTEN = 1;
              end
              else if(funct3 == 3'd0 && funct7 == 7'd32)begin//sub
+             NS = S4;
                 code = SUB;
                 sel2 = 3'd0;
                 ALUOUTEN = 1;
              end
               else if(funct3 == 3'd7 && funct7 == 7'd0)begin//and
+              NS = S4;
                  code = AND;
                  sel2 = 3'd0;
                  ALUOUTEN = 1;
               end
               else if(funct3 == 3'd6 && funct7 == 7'd0)begin//OR
+              NS = S4;
                  code = OR;
                  sel2 = 3'd0;
                  ALUOUTEN = 1;
                end
                else if(funct3 == 3'd4 && funct7 == 7'd0)begin//XOR
+               NS = S4;
                  code = XOR;
                  sel2 = 3'd0;
                  ALUOUTEN = 1;
                 end
                else if(funct3 == 3'd2 && funct7 == 7'd0)begin//SLT
+               NS = S4;
                   code = SLT;
                   sel2 = 3'd0;
                   ALUOUTEN = 1;
                end
                else if(funct3 == 3'd3 && funct7 == 7'd0)begin//SLTU
                    code = SLTU;
+                   NS = S4;
                    sel2 = 3'd0;
                    ALUOUTEN = 1;
                end
+               else NS = S18;
           end       
        S4 : begin
                 NS = S0;
@@ -158,32 +196,38 @@ case(PS)
                 PCEN = 1;
             end
         S5 : begin
-                NS = S4;
+                
                 if(funct3 == 3'd0)begin//addi
+                NS = S4;
                     code = ADD;
                     sel2 = 3'd3;
                     ALUOUTEN = 1;
                 end
                else if(funct3 == 3'd7)begin//andi
+               NS = S4;
                     code = AND;
                     sel2 = 3'd3;
                     ALUOUTEN = 1;
                  end
                else if(funct3 == 3'd6)begin//ori
+               NS = S4;
                     code = OR;
                     sel2 = 3'd3;
                     ALUOUTEN = 1;
                  end
                else if(funct3 == 3'd4)begin//xori
+               NS = S4;
                     code = XOR;
                     sel2 = 3'd3;
                     ALUOUTEN = 1;
                  end          
                else if(funct3 == 3'd2)begin//SLTI
+               NS = S4;
                     code = SLT;
                     sel2 = 3'd3;
                     ALUOUTEN = 1;
                  end  
+              else NS = S18;
              end
          S6 : begin
                 NS = S7;
@@ -260,6 +304,9 @@ case(PS)
                     PCEN = 1;
                     WER = 1;
                   end
+                  
+             S18 : begin NS = S18; end
+             
              default : begin
                            WEM = 0;
                            NS = S0;
@@ -275,6 +322,8 @@ case(PS)
              sel2 = 3'd0;
              code = 3'd0; 
                        end
+                       
+             
 endcase
 
 

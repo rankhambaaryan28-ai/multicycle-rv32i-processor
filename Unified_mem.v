@@ -29,7 +29,9 @@ output reg [31:0] D
 reg [31:0] mem [0:255];
 
 initial begin
-$readmemh("program.mem", mem);
+//$readmemh("program_loop_behavior.mem", mem);
+$readmemh("illegal_test.mem", mem);
+//$readmemh("program.mem", mem);
 end
 
 
